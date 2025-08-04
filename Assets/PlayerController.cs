@@ -2,13 +2,25 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+[RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
 {
     Animator animator; //khai bao animator
+    CharacterController controller; //khao bao controller quan li di chuyen nhan vat
+    public ParticleSystem jumpParticle;
+
+    float currentSpeed = 0f; //toc do hien tai cua nhan vat
+    float walkSpeed = 2f; //toc do khi nhan vat di bo
+    float runSpeed = 8f; //toc do khi nhan vat chay
+    float acceleration = 4f; //gia toc: toc do tang toc
+
+    private bool isJumping = false;
+
     // Start is called before the first frame update
     void Start()
     {
         animator = GetComponent<Animator>();
+        controller = GetComponent<CharacterController>();
     }
 
     // Update is called once per frame
@@ -18,14 +30,47 @@ public class PlayerController : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Space))
         {
             animator.SetTrigger("Jump");
+            isJumping = true;
         }
 
-        if (Input.GetKey(KeyCode.W))
+        //them kiem tra logic de kich hoat particle
+        if (isJumping && controller.isGrounded)
         {
-            animator.SetBool("isRunning", true); //khi bam nut w chuyen trang thai running
+            jumpParticle.Play();
+            isJumping = false;
+        }
+
+        //if (Input.GetKey(KeyCode.W))
+        //{
+        //    animator.SetBool("isRunning", true); //khi bam nut w chuyen trang thai running
+        //} else
+        //{
+        //    animator.SetBool("isRunning", false); //ngc lai thi chuyen ve trang thai idle
+        //}
+        //bat su kien nhan vat di chuyen
+        Vector3 move = new Vector3(Input.GetAxis("Horizontal"), 0, Input.GetAxis("Vertical"));
+        if (move.magnitude > 0) {
+            //doi huong nhan vat
+            Quaternion toRotation = Quaternion.LookRotation(move);
+            transform.rotation = Quaternion.Slerp(transform.rotation, toRotation, 5f * Time.deltaTime);
+
+            //thay doi toc do khi ng dung bam nut Shift
+            float targetSpeed = Input.GetKey(KeyCode.LeftShift) ? runSpeed : walkSpeed;
+            currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, acceleration * Time.deltaTime);
+            //thay doi vi tri nhan vat 
+            controller.Move(move.normalized * currentSpeed * Time.deltaTime);
+            //kiem tra toc do de gan animation phu hop
+            if (currentSpeed > walkSpeed) //neu toc do hien tai > toc do di bo => dang chay
+            {
+                animator.SetBool("isRunning", true);
+            } else
+            {
+                animator.SetBool("isRunning", false);
+                animator.SetBool("isWalking", true);
+            }
         } else
         {
-            animator.SetBool("isRunning", false); //ngc lai thi chuyen ve trang thai idle
+            animator.SetBool("isWalking", false);
         }
     }
 }
