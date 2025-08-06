@@ -11,10 +11,12 @@ public class PlayerController : MonoBehaviour
 
     float currentSpeed = 0f; //toc do hien tai cua nhan vat
     float walkSpeed = 2f; //toc do khi nhan vat di bo
-    float runSpeed = 8f; //toc do khi nhan vat chay
+    float runSpeed = 10f; //toc do khi nhan vat chay
     float acceleration = 4f; //gia toc: toc do tang toc
 
     private bool isJumping = false;
+    private bool isBoosting = false;
+    private Coroutine boostCoroutine;
 
     // Start is called before the first frame update
     void Start()
@@ -49,16 +51,20 @@ public class PlayerController : MonoBehaviour
         //}
         //bat su kien nhan vat di chuyen
         Vector3 move = new Vector3(Input.GetAxis("Horizontal"), 0, Input.GetAxis("Vertical"));
-        if (move.magnitude > 0) {
+        if (move.magnitude > 0f) {
+
+            Vector3 moveDir = transform.TransformDirection(move).normalized;
+
             //doi huong nhan vat
-            Quaternion toRotation = Quaternion.LookRotation(move);
+            Quaternion toRotation = Quaternion.LookRotation(moveDir);
             transform.rotation = Quaternion.Slerp(transform.rotation, toRotation, 5f * Time.deltaTime);
 
             //thay doi toc do khi ng dung bam nut Shift
-            float targetSpeed = Input.GetKey(KeyCode.LeftShift) ? runSpeed : walkSpeed;
+            float baseSpeed = Input.GetKey(KeyCode.LeftShift) ? runSpeed : walkSpeed;
+            float targetSpeed = isBoosting ? baseSpeed * 2f : baseSpeed;
             currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, acceleration * Time.deltaTime);
             //thay doi vi tri nhan vat 
-            controller.Move(move.normalized * currentSpeed * Time.deltaTime);
+            controller.Move(moveDir * currentSpeed * Time.deltaTime);
             //kiem tra toc do de gan animation phu hop
             if (currentSpeed > walkSpeed) //neu toc do hien tai > toc do di bo => dang chay
             {
@@ -73,4 +79,21 @@ public class PlayerController : MonoBehaviour
             animator.SetBool("isWalking", false);
         }
     }
+
+    void OnTriggerEnter(Collider other)
+    {
+        if (other.CompareTag("Boost")) {
+            if (boostCoroutine != null) StopCoroutine(boostCoroutine);
+            boostCoroutine = StartCoroutine(BoostSpeed(2f));
+        }
+    }
+
+    private IEnumerator BoostSpeed(float duration)
+    {
+        isBoosting = true;
+        yield return new WaitForSeconds(duration);
+        //tat boosting sau khoang thoi gian duration
+        isBoosting = false;
+        boostCoroutine = null;
+    } 
 }
